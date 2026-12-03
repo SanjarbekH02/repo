@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#140b12">
+<title>♡</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #140b12;
+    --card: rgba(255, 255, 255, 0.06);
+    --line: rgba(255, 255, 255, 0.12);
+    --text: #f6e9ef;
+    --muted: #b99aa8;
+    --rose: #ff6b9a;
+    --rose2: #ffb38a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font-family: Inter, system-ui, sans-serif; }
+  body { overflow-x: hidden; }
+  button { font: inherit; color: inherit; }
+
+  /* ---------- fon ---------- */
+  .bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; }
+  .bg::before, .bg::after {
+    content: ""; position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%;
+    filter: blur(90px); opacity: .35; animation: float 18s ease-in-out infinite alternate;
+  }
+  .bg::before { background: #c2185b; top: -25vmax; left: -20vmax; }
+  .bg::after  { background: #ff8a65; bottom: -30vmax; right: -25vmax; animation-delay: -9s; opacity: .22; }
+  @keyframes float { to { transform: translate(8vmax, 6vmax) scale(1.1); } }
+  .hearts { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+  .hearts span {
+    position: absolute; bottom: -40px; color: var(--rose); opacity: 0;
+    animation: rise linear infinite;
+  }
+  @keyframes rise {
+    0% { transform: translateY(0) rotate(0); opacity: 0; }
+    10% { opacity: .5; }
+    100% { transform: translateY(-110vh) rotate(40deg); opacity: 0; }
+  }
+
+  /* ---------- qulf ekrani ---------- */
+  #lock {
+    position: fixed; inset: 0; z-index: 10; display: grid; place-items: center;
+    padding: 24px; transition: opacity .7s ease, transform .7s ease;
+  }
+  #lock.hide { opacity: 0; transform: scale(1.06); pointer-events: none; }
+  .lock-card {
+    width: min(360px, 100%); text-align: center; padding: 36px 28px 28px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 28px;
+    backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+    box-shadow: 0 30px 80px rgba(0,0,0,.45);
+  }
+  .heart {
+    width: 64px; height: 64px; margin: 0 auto 14px; display: grid; place-items: center;
+    animation: beat 1.4s ease-in-out infinite;
+  }
+  .heart svg { width: 100%; height: 100%; filter: drop-shadow(0 6px 20px rgba(255,107,154,.6)); }
+  @keyframes beat { 0%,100% { transform: scale(1); } 15% { transform: scale(1.15); } 30% { transform: scale(1); } 45% { transform: scale(1.1); } }
+  h1 {
+    font-family: "Cormorant Garamond", serif; font-weight: 600; font-size: 34px;
+    margin: 0 0 6px; letter-spacing: .3px;
+  }
+  .sub { color: var(--muted); font-size: 14px; margin: 0 0 26px; }
+  .dots { display: flex; justify-content: center; gap: 16px; margin-bottom: 28px; }
+  .dots i {
+    width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--muted);
+    transition: all .2s ease;
+  }
+  .dots i.on { background: linear-gradient(135deg, var(--rose), var(--rose2)); border-color: transparent; transform: scale(1.15); box-shadow: 0 0 14px rgba(255,107,154,.7); }
+  .dots.shake { animation: shake .45s; }
+  .dots.err i { border-color: #ff4d6d; background: #ff4d6d; }
+  @keyframes shake { 20%,60% { transform: translateX(-10px); } 40%,80% { transform: translateX(10px); } }
+  .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; justify-items: center; }
+  .pad button {
+    width: 72px; height: 72px; border-radius: 50%; border: 1px solid var(--line);
+    background: rgba(255,255,255,.05); font-size: 26px; font-weight: 500; cursor: pointer;
+    transition: background .15s, transform .1s;
+  }
+  .pad button:hover { background: rgba(255,255,255,.1); }
+  .pad button:active { transform: scale(.92); background: rgba(255,107,154,.25); }
+  .pad button.ghost { border: none; background: none; font-size: 15px; color: var(--muted); }
+  .pad button:disabled { opacity: .4; }
+  .msg { min-height: 20px; margin-top: 18px; font-size: 13px; color: var(--muted); }
+
+  /* ---------- galereya ---------- */
+  #app { display: none; position: relative; z-index: 1; }
+  #app.show { display: block; animation: fadeIn 1s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+  header { text-align: center; padding: 56px 20px 18px; }
+  header h2 {
+    font-family: "Cormorant Garamond", serif; font-style: italic; font-weight: 500;
+    font-size: clamp(36px, 7vw, 64px); margin: 0;
+    background: linear-gradient(90deg, #fff, var(--rose), var(--rose2)); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  header p { color: var(--muted); margin: 8px 0 0; font-size: 14px; }
+  .tabs {
+    position: sticky; top: 0; z-index: 5; display: flex; justify-content: center; gap: 8px;
+    padding: 14px 12px; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    background: linear-gradient(to bottom, rgba(20,11,18,.85), rgba(20,11,18,.4));
+  }
+  .tabs button {
+    padding: 9px 18px; border-radius: 999px; border: 1px solid var(--line); background: var(--card);
+    cursor: pointer; font-size: 14px; transition: all .2s;
+  }
+  .tabs button.on { background: linear-gradient(135deg, var(--rose), var(--rose2)); border-color: transparent; color: #2a0f1c; font-weight: 500; }
+  .grid {
+    display: grid; gap: 10px; padding: 10px clamp(10px, 3vw, 32px) 60px;
+    grid-template-columns: repeat(auto-fill, minmax(min(46%, 240px), 1fr));
+    max-width: 1400px; margin: 0 auto;
+  }
+  .tile {
+    position: relative; aspect-ratio: 3/4; border-radius: 16px; overflow: hidden; cursor: pointer;
+    background: linear-gradient(110deg, rgba(255,255,255,.04) 30%, rgba(255,255,255,.1) 50%, rgba(255,255,255,.04) 70%);
+    background-size: 200% 100%; animation: shimmer 1.4s linear infinite;
+    border: 1px solid rgba(255,255,255,.06);
+  }
+  .tile.ready { animation: none; background: #000; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+  .tile img, .tile video {
+    width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0;
+    transition: opacity .5s ease, transform .6s ease;
+  }
+  .tile.ready img, .tile.ready video { opacity: 1; }
+  .tile:hover img, .tile:hover video { transform: scale(1.05); }
+  .tile .play {
+    position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
+    background: linear-gradient(to top, rgba(0,0,0,.45), transparent 50%);
+  }
+  .tile .play span {
+    width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
+    background: rgba(255,255,255,.22); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  .hidden { display: none !important; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 0 0 40px; }
+
+  /* ---------- lightbox ---------- */
+  #lb {
+    position: fixed; inset: 0; z-index: 20; background: rgba(8,4,7,.96);
+    display: none; align-items: center; justify-content: center;
+  }
+  #lb.show { display: flex; animation: fadeIn .25s ease; }
+  #lb .stage { width: 100%; height: 100%; display: grid; place-items: center; padding: 56px 12px; }
+  #lb img, #lb video { max-width: 100%; max-height: 100%; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  #lb .btn {
+    position: absolute; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line);
+    background: rgba(255,255,255,.08); cursor: pointer; display: grid; place-items: center; font-size: 22px;
+  }
+  #lb .btn:hover { background: rgba(255,255,255,.16); }
+  #lb .close { top: 14px; right: 14px; }
+  #lb .prev { left: 14px; top: 50%; transform: translateY(-50%); }
+  #lb .next { right: 14px; top: 50%; transform: translateY(-50%); }
+  #lb .count { position: absolute; top: 26px; left: 50%; transform: translateX(-50%); color: var(--muted); font-size: 13px; }
+  @media (max-width: 600px) {
+    #lb .prev, #lb .next { display: none; }
+    .pad button { width: 66px; height: 66px; }
+  }
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<div class="hearts" id="hearts"></div>
+
+<!-- Qulf ekrani -->
+<section id="lock">
+  <div class="lock-card">
+    <div class="heart">
+      <svg viewBox="0 0 24 24"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6b9a"/><stop offset="1" stop-color="#ffb38a"/></linearGradient></defs><path fill="url(#g)" d="M12 21s-7.5-4.6-10-9.3C.4 8.3 2.3 4 6.3 4c2.3 0 3.8 1.3 4.7 2.6C11.9 5.3 13.4 4 15.7 4c4 0 5.9 4.3 4.3 7.7C19.5 16.4 12 21 12 21z"/></svg>
+    </div>
+    <h1>Xush kelibsiz</h1>
+    <p class="sub">Davom etish uchun maxfiy kodni kiriting</p>
+    <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+    <div class="pad" id="pad">
+      <button>1</button><button>2</button><button>3</button>
+      <button>4</button><button>5</button><button>6</button>
+      <button>7</button><button>8</button><button>9</button>
+      <button class="ghost" data-k="clear">Tozalash</button><button>0</button><button class="ghost" data-k="back">⌫</button>
+    </div>
+    <div class="msg" id="msg"></div>
+  </div>
+</section>
+
+<!-- Galereya -->
+<main id="app">
+  <header>
+    <h2>Bizning xotiralarimiz</h2>
+    <p id="stats"></p>
+  </header>
+  <nav class="tabs">
+    <button class="on" data-f="all">Hammasi</button>
+    <button data-f="i">Rasmlar</button>
+    <button data-f="v">Videolar</button>
+  </nav>
+  <section class="grid" id="grid"></section>
+  <footer>♡</footer>
+</main>
+
+<!-- Katta ko'rinish -->
+<div id="lb">
+  <div class="count" id="lbCount"></div>
+  <div class="stage" id="lbStage"></div>
+  <button class="btn close" id="lbClose" aria-label="Yopish">✕</button>
+  <button class="btn prev" id="lbPrev" aria-label="Oldingi">‹</button>
+  <button class="btn next" id="lbNext" aria-label="Keyingi">›</button>
+</div>
+
+<script>
+(() => {
+  // Kod bu yerda yo'q: fayllar AES-256 bilan shifrlangan, kalit faqat to'g'ri koddan hosil bo'ladi.
+  const $ = (s) => document.querySelector(s);
+  let code = "", busy = false, key = null, items = [], filter = "all";
+  const urls = new Map();
+
+  // suzuvchi yuraklar
+  const hearts = $("#hearts");
+  for (let i = 0; i < 14; i++) {
+    const s = document.createElement("span");
+    s.textContent = "♥";
+    s.style.left = Math.random() * 100 + "%";
+    s.style.fontSize = 10 + Math.random() * 18 + "px";
+    s.style.animationDuration = 10 + Math.random() * 14 + "s";
+    s.style.animationDelay = -Math.random() * 20 + "s";
+    hearts.appendChild(s);
+  }
+
+  const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  async function decrypt(buf) {
+    const iv = buf.slice(0, 12);
+    return crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, buf.slice(12));
+  }
+  async function fetchBin(name) {
+    const r = await fetch("media/" + name, { cache: "force-cache" });
+    if (!r.ok) throw new Error(name);
+    return new Uint8Array(await r.arrayBuffer());
+  }
+
+  // ---------- qulf ----------
+  const dots = [...document.querySelectorAll("#dots i")];
+  const render = () => dots.forEach((d, i) => d.classList.toggle("on", i < code.length));
+  function press(k) {
+    if (busy) return;
+    if (k === "back") code = code.slice(0, -1);
+    else if (k === "clear") code = "";
+    else if (code.length < 4) code += k;
+    render();
+    if (code.length === 4) tryUnlock();
+  }
+  $("#pad").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (b) press(b.dataset.k || b.textContent);
+  });
+  document.addEventListener("keydown", (e) => {
+    if ($("#lb").classList.contains("show")) return;
+    if (/^\d$/.test(e.key)) press(e.key);
+    else if (e.key === "Backspace") press("back");
+  });
+
+  async function unlockWith(k) {
+    key = k;
+    const manifest = JSON.parse(new TextDecoder().decode(await decrypt(await fetchBin("manifest.bin"))));
+    return manifest;
+  }
+
+  async function tryUnlock() {
+    busy = true;
+    $("#msg").textContent = "Tekshirilmoqda…";
+    try {
+      const cfg = await (await fetch("media/config.json", { cache: "no-store" })).json();
+      const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveKey"]);
+      const k = await crypto.subtle.deriveKey(
+        { name: "PBKDF2", salt: b64(cfg.salt), iterations: cfg.iterations, hash: "SHA-256" },
+        base, { name: "AES-GCM", length: 256 }, true, ["decrypt"]
+      );
+      const manifest = await unlockWith(k);
+      const raw = new Uint8Array(await crypto.subtle.exportKey("raw", k));
+      sessionStorage.setItem("k", btoa(String.fromCharCode(...raw)));
+      open(manifest);
+    } catch (err) {
+      key = null;
+      const d = $("#dots");
+      d.classList.add("shake", "err");
+      $("#msg").textContent = "Kod noto'g'ri. Qayta urinib ko'ring.";
+      setTimeout(() => { d.classList.remove("shake", "err"); code = ""; render(); busy = false; }, 650);
+    }
+  }
+
+  // shu oynada avval kirilgan bo'lsa, qayta so'ramaydi
+  (async () => {
+    const saved = sessionStorage.getItem("k");
+    if (!saved) return;
+    try {
+      const k = await crypto.subtle.importKey("raw", b64(saved), "AES-GCM", false, ["decrypt"]);
+      open(await unlockWith(k));
+    } catch { sessionStorage.removeItem("k"); key = null; }
+  })();
+
+  // ---------- galereya ----------
+  function open(manifest) {
+    items = manifest;
+    $("#lock").classList.add("hide");
+    $("#app").classList.add("show");
+    setTimeout(() => $("#lock").remove(), 800);
+    const ni = items.filter((x) => x.t === "i").length;
+    $("#stats").textContent = `${ni} ta rasm · ${items.length - ni} ta video`;
+    const grid = $("#grid");
+    items.forEach((it, i) => {
+      const el = document.createElement("div");
+      el.className = "tile";
+      el.dataset.i = i;
+      el.dataset.t = it.t;
+      if (it.t === "v") el.innerHTML = '<div class="play"><span><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span></div>';
+      el.addEventListener("click", () => openLb(i));
+      grid.appendChild(el);
+      io.observe(el);
+    });
+  }
+
+  // faqat ko'rinadigan fayllarni yuklab, deshifrlaydi (bir vaqtda 4 tadan)
+  const queue = []; let active = 0;
+  function pump() {
+    while (active < 4 && queue.length) {
+      const job = queue.shift(); active++;
+      job().finally(() => { active--; pump(); });
+    }
+  }
+  function load(i) {
+    if (urls.has(i)) return urls.get(i);
+    const p = new Promise((res, rej) => {
+      queue.push(async () => {
+        try {
+          const it = items[i];
+          const data = await decrypt(await fetchBin(it.id + ".bin"));
+          res(URL.createObjectURL(new Blob([data], { type: it.m })));
+        } catch (e) { rej(e); }
+      });
+      pump();
+    });
+    urls.set(i, p);
+    return p;
+  }
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(async (en) => {
+      if (!en.isIntersecting) return;
+      io.unobserve(en.target);
+      const i = +en.target.dataset.i, it = items[i];
+      try {
+        const url = await load(i);
+        let m;
+        if (it.t === "i") { m = new Image(); m.alt = ""; m.decoding = "async"; m.src = url; }
+        else { m = document.createElement("video"); m.muted = true; m.playsInline = true; m.preload = "metadata"; m.src = url + "#t=0.1"; }
+        const done = () => en.target.classList.add("ready");
+        m.addEventListener(it.t === "i" ? "load" : "loadeddata", done, { once: true });
+        en.target.prepend(m);
+      } catch { en.target.classList.add("ready"); }
+    });
+  }, { rootMargin: "400px" });
+
+  document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
+    filter = b.dataset.f;
+    document.querySelectorAll(".tile").forEach((t) => t.classList.toggle("hidden", filter !== "all" && t.dataset.t !== filter));
+  }));
+
+  // ---------- lightbox ----------
+  let cur = -1;
+  const visible = () => items.map((_, i) => i).filter((i) => filter === "all" || items[i].t === filter);
+  async function show(i) {
+    cur = i;
+    const list = visible(), it = items[i];
+    $("#lbCount").textContent = `${list.indexOf(i) + 1} / ${list.length}`;
+    const stage = $("#lbStage");
+    stage.innerHTML = "";
+    const url = await load(i);
+    if (cur !== i) return;
+    let m;
+    if (it.t === "i") { m = new Image(); m.src = url; }
+    else { m = document.createElement("video"); m.src = url; m.controls = true; m.autoplay = true; m.playsInline = true; }
+    stage.appendChild(m);
+    // qo'shnilarni oldindan tayyorlab qo'yish
+    const p = list.indexOf(i);
+    [list[p + 1], list[p - 1]].forEach((n) => n !== undefined && load(n));
+  }
+  function openLb(i) { $("#lb").classList.add("show"); document.body.style.overflow = "hidden"; show(i); }
+  function closeLb() { $("#lb").classList.remove("show"); $("#lbStage").innerHTML = ""; document.body.style.overflow = ""; cur = -1; }
+  function step(d) {
+    const list = visible(), p = list.indexOf(cur);
+    show(list[(p + d + list.length) % list.length]);
+  }
+  $("#lbClose").onclick = closeLb;
+  $("#lbPrev").onclick = () => step(-1);
+  $("#lbNext").onclick = () => step(1);
+  $("#lbStage").addEventListener("click", (e) => { if (e.target.id === "lbStage") closeLb(); });
+  document.addEventListener("keydown", (e) => {
+    if (!$("#lb").classList.contains("show")) return;
+    if (e.key === "Escape") closeLb();
+    if (e.key === "ArrowRight") step(1);
+    if (e.key === "ArrowLeft") step(-1);
+  });
+  let sx = 0, sy = 0;
+  $("#lb").addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  $("#lb").addEventListener("touchend", (e) => {
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
+    else if (dy > 100) closeLb();
+  }, { passive: true });
+})();
+</script>
+</body>
+</html>

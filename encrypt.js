@@ -1,6 +1,10 @@
 // Rasmlar papkasidagi fayllarni shifrlab, "media/" papkasiga yozadi.
-// Ishlatish:  node encrypt.js 0899
-// Kod hech qayerda saqlanmaydi — faqat shifrlash kaliti shu koddan hosil qilinadi.
+// Ishlatish:  node encrypt.js <KOD>
+//
+// Faqat YANGI fayllar shifrlanadi va ro'yxatning TEPASIGA qo'shiladi.
+// Avval shifrlanganlari o'zgarmaydi (GitHub'ga qayta yuklanmaydi).
+// "rasmlar/" dan o'chirilgan fayl saytdan ham olib tashlanadi.
+// Hammasini noldan qilish:  node encrypt.js <KOD> --reset
 
 const fs = require("fs");
 const path = require("path");
@@ -9,17 +13,24 @@ const os = require("os");
 const { execFileSync } = require("child_process");
 
 const CODE = process.argv[2];
-if (!CODE) {
-  console.error("Kodni kiriting:  node encrypt.js 0899");
+const RESET = process.argv.includes("--reset");
+if (!CODE || CODE.startsWith("--")) {
+  console.error("Kodni kiriting:  node encrypt.js <KOD>");
   process.exit(1);
 }
 
 const SRC = path.join(__dirname, "rasmlar");
 const OUT = path.join(__dirname, "media");
-const ITERATIONS = 400000;
+const CFG = path.join(OUT, "config.js");
+const MAN = path.join(OUT, "manifest.js");
 
-const IMG = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif", ".heic": "image/heic" };
+// Fayllar <script> orqali yuklanadi (index.html ni ikki marta bosib ochganda ham ishlaydi)
+const wrap = (id, buf) => `__m("${id}","${buf.toString("base64")}")`;
+const unwrap = (file) => Buffer.from(/"([A-Za-z0-9+/=]*)"\)\s*$/.exec(fs.readFileSync(file, "utf8"))[1], "base64");
+
+const IMG = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif" };
 const VID = { ".mp4": "video/mp4", ".mov": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm" };
+const typeOf = (f) => { const e = path.extname(f).toLowerCase(); return IMG[e] ? ["i", IMG[e]] : VID[e] ? ["v", VID[e]] : null; };
 
 function hasFfmpeg() {
   try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); return true; } catch { return false; }
@@ -45,38 +56,73 @@ function encrypt(key, data) {
   const body = Buffer.concat([c.update(data), c.final()]);
   return Buffer.concat([iv, body, c.getAuthTag()]); // WebCrypto formati: iv | ciphertext | tag
 }
+function decrypt(key, buf) {
+  const d = crypto.createDecipheriv("aes-256-gcm", key, buf.subarray(0, 12));
+  d.setAuthTag(buf.subarray(buf.length - 16));
+  return Buffer.concat([d.update(buf.subarray(12, buf.length - 16)), d.final()]);
+}
 
-const files = fs.readdirSync(SRC)
-  .filter((f) => IMG[path.extname(f).toLowerCase()] || VID[path.extname(f).toLowerCase()])
-  .sort((a, b) => fs.statSync(path.join(SRC, a)).mtimeMs - fs.statSync(path.join(SRC, b)).mtimeMs);
+// --- mavjud holatni o'qish ---
+let salt, iterations = 400000, manifest = [];
+if (!RESET && fs.existsSync(CFG) && fs.existsSync(MAN)) {
+  const cfg = JSON.parse(/__cfg\((.*)\)/s.exec(fs.readFileSync(CFG, "utf8"))[1]);
+  salt = Buffer.from(cfg.salt, "base64");
+  iterations = cfg.iterations;
+  const key = crypto.pbkdf2Sync(CODE, salt, iterations, 32, "sha256");
+  try {
+    manifest = JSON.parse(decrypt(key, unwrap(MAN)).toString());
+  } catch {
+    console.error("Kod avvalgisiga mos emas. Kodni o'zgartirmoqchi bo'lsangiz:  node encrypt.js <YANGI_KOD> --reset");
+    process.exit(1);
+  }
+  if (manifest.some((m) => !m.src)) {
+    console.error("Eski formatdagi manifest. Bir marta --reset bilan ishga tushiring.");
+    process.exit(1);
+  }
+} else {
+  salt = crypto.randomBytes(16);
+  fs.rmSync(OUT, { recursive: true, force: true });
+}
+fs.mkdirSync(OUT, { recursive: true });
+const key = crypto.pbkdf2Sync(CODE, salt, iterations, 32, "sha256");
+
+// --- rasmlar/ bilan solishtirish ---
+const collator = new Intl.Collator(undefined, { numeric: true });
+const onDisk = fs.readdirSync(SRC).filter(typeOf);
+const known = new Set(manifest.map((m) => m.src));
+
+// o'chirilganlar
+const removed = manifest.filter((m) => !onDisk.includes(m.src));
+removed.forEach((m) => fs.rmSync(path.join(OUT, m.id + ".js"), { force: true }));
+manifest = manifest.filter((m) => onDisk.includes(m.src));
+
+// yangilar: vaqt bo'yicha, keyin nom bo'yicha (photo_2 < photo_10)
+const mtime = (f) => fs.statSync(path.join(SRC, f)).mtimeMs;
+const fresh = onDisk.filter((f) => !known.has(f))
+  .sort((a, b) => mtime(a) - mtime(b) || collator.compare(a, b));
 
 const ffmpeg = hasFfmpeg();
-const salt = crypto.randomBytes(16);
-const key = crypto.pbkdf2Sync(CODE, salt, ITERATIONS, 32, "sha256");
-
-fs.rmSync(OUT, { recursive: true, force: true });
-fs.mkdirSync(OUT, { recursive: true });
-
-const manifest = [];
-files.forEach((f, i) => {
-  const ext = path.extname(f).toLowerCase();
+const added = [];
+fresh.forEach((f, i) => {
+  const [t, m] = typeOf(f);
   const full = path.join(SRC, f);
   let data;
-  if (ext === ".mov" && ffmpeg) {
-    process.stdout.write(`  video siqilmoqda: ${f} ... `);
+  if (path.extname(f).toLowerCase() === ".mov" && ffmpeg) {
+    process.stdout.write(`\n  video siqilmoqda: ${f} ... `);
     data = transcode(full);
-    console.log("ok");
+    process.stdout.write("ok\n");
   } else {
     data = fs.readFileSync(full);
   }
-  const id = crypto.randomBytes(8).toString("hex"); // fayl nomlari ham yashiriladi
-  fs.writeFileSync(path.join(OUT, id + ".bin"), encrypt(key, data));
-  manifest.push({ id, t: IMG[ext] ? "i" : "v", m: IMG[ext] || VID[ext] });
-  process.stdout.write(`\r${i + 1}/${files.length}`);
+  const id = crypto.randomBytes(8).toString("hex"); // fayl nomlari yashiriladi
+  fs.writeFileSync(path.join(OUT, id + ".js"), wrap(id, encrypt(key, data)));
+  added.push({ id, t, m, src: f }); // asl nom faqat shifrlangan manifest ichida
+  process.stdout.write(`\r  ${i + 1}/${fresh.length}`);
 });
-console.log();
+if (fresh.length) console.log();
 
-fs.writeFileSync(path.join(OUT, "manifest.bin"), encrypt(key, Buffer.from(JSON.stringify(manifest))));
-fs.writeFileSync(path.join(OUT, "config.json"), JSON.stringify({ salt: salt.toString("base64"), iterations: ITERATIONS }));
+manifest = [...added, ...manifest]; // yangilar tepada
+fs.writeFileSync(MAN, wrap("manifest", encrypt(key, Buffer.from(JSON.stringify(manifest)))));
+fs.writeFileSync(CFG, `__cfg(${JSON.stringify({ salt: salt.toString("base64"), iterations })})`);
 
-console.log(`Tayyor: ${manifest.length} ta fayl shifrlandi -> media/`);
+console.log(`Tayyor: +${added.length} yangi, -${removed.length} o'chirildi, jami ${manifest.length} ta.`);

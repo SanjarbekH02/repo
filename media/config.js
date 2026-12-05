@@ -1,1 +1,1 @@
-__cfg({"salt":"IQf2N5kCTFvCu6WP4vLO7g==","iterations":400000})
+__cfg({"salt":"IQf2N5kCTFvCu6WP4vLO7g==","iterations":400000,"admin":"mL3wKCchFcV8qBikG5s2236A15y08p++JbezGzF4ELA+"})

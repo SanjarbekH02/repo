@@ -88,6 +88,24 @@
   .pad button:disabled { opacity: .4; }
   .msg { min-height: 20px; margin-top: 18px; font-size: 13px; color: var(--muted); }
 
+  /* ---------- statistika ---------- */
+  #stat { display: none; position: fixed; inset: 0; z-index: 9; place-items: center; padding: 24px; }
+  #stat.show { display: grid; animation: fadeIn .8s ease; }
+  .stat-card {
+    width: min(360px, 100%); text-align: center; padding: 40px 28px 30px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 28px;
+    backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); box-shadow: 0 30px 80px rgba(0,0,0,.45);
+  }
+  .stat-card .label { color: var(--muted); font-size: 14px; margin: 0; }
+  .stat-card .big {
+    font-family: "Cormorant Garamond", serif; font-weight: 600; font-size: 96px; line-height: 1.05; margin: 10px 0 2px;
+    background: linear-gradient(135deg, #fff, var(--rose), var(--rose2)); -webkit-background-clip: text; background-clip: text; color: transparent;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat-card .unit { font-size: 16px; color: var(--text); margin: 0 0 24px; }
+  .stat-card .today { display: inline-block; padding: 8px 16px; border-radius: 999px; background: rgba(255,255,255,.06); border: 1px solid var(--line); font-size: 14px; }
+  .stat-card .refresh { margin-top: 22px; background: none; border: none; color: var(--muted); font-size: 13px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
   /* ---------- galereya ---------- */
   #app { display: none; position: relative; z-index: 1; }
   #app.show { display: block; animation: fadeIn 1s ease; }
@@ -203,6 +221,17 @@
   </div>
 </section>
 
+<!-- Statistika (faqat statistika kodi bilan) -->
+<section id="stat">
+  <div class="stat-card">
+    <p class="label">Saytga kirilgan</p>
+    <div class="big" id="statTotal">…</div>
+    <p class="unit">marta</p>
+    <span class="today" id="statToday">Bugun: …</span><br>
+    <button class="refresh" id="statRefresh">Yangilash</button>
+  </div>
+</section>
+
 <!-- Galereya -->
 <main id="app">
   <header>
@@ -279,11 +308,43 @@
     });
   }
 
+  // ---------- kirishlar hisoblagichi ----------
+  // Faqat raqam saqlanadi; kim kirgani haqida hech qanday ma'lumot yuborilmaydi.
+  const COUNTER = "https://abacus.jasoncameron.dev";
+  const NS = "g1ac4d1c6173460f3";
+  const today = () => "d" + new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tashkent" }).format(new Date()).replaceAll("-", "");
+  function hit(name) { fetch(`${COUNTER}/hit/${NS}/${name}`, { keepalive: true }).catch(() => {}); }
+  async function getCount(name) {
+    try {
+      const r = await fetch(`${COUNTER}/get/${NS}/${name}`, { cache: "no-store" });
+      if (r.status === 404) return 0;
+      return (await r.json()).value ?? 0;
+    } catch { return null; }
+  }
+  async function showStats() {
+    $("#statTotal").textContent = "…"; $("#statToday").textContent = "Bugun: …";
+    const [total, day] = await Promise.all([getCount("kirish"), getCount(today())]);
+    $("#statTotal").textContent = total === null ? "—" : total;
+    $("#statToday").textContent = day === null ? "Internet yo'q" : `Bugun: ${day} marta`;
+  }
+  $("#statRefresh").onclick = showStats;
+  function openStats() {
+    hideLock();
+    $("#stat").classList.add("show");
+    showStats();
+  }
+  function hideLock() {
+    const l = $("#lock");
+    if (!l) return;
+    l.classList.add("hide");
+    setTimeout(() => l.remove(), 800);
+  }
+
   // ---------- qulf ----------
   const dots = [...document.querySelectorAll("#dots i")];
   const render = () => dots.forEach((d, i) => d.classList.toggle("on", i < code.length));
   function press(k) {
-    if (busy) return;
+    if (busy || !$("#lock") || $("#lock").classList.contains("hide")) return;
     if (k === "back") code = code.slice(0, -1);
     else if (k === "clear") code = "";
     else if (code.length < 4) code += k;
@@ -334,6 +395,17 @@
       manifest = await unlockWith(k); // faqat shu qadam kodni tekshiradi
     } catch {
       key = null;
+      // statistika kodimi?
+      if (cfg.admin) {
+        try {
+          const a = b64(cfg.admin);
+          await crypto.subtle.decrypt({ name: "AES-GCM", iv: a.slice(0, 12) }, k, a.slice(12));
+          sessionStorage.setItem("a", "1");
+          busy = false;
+          openStats();
+          return;
+        } catch {}
+      }
       const d = $("#dots");
       d.classList.add("shake", "err");
       $("#msg").textContent = "Kod noto'g'ri. Qayta urinib ko'ring.";
@@ -344,6 +416,7 @@
       const raw = new Uint8Array(await crypto.subtle.exportKey("raw", k));
       sessionStorage.setItem("k", btoa(String.fromCharCode(...raw)));
     } catch {}
+    hit("kirish"); hit(today()); // har bir kod bilan kirish sanaladi
     try {
       open(manifest);
     } catch (err) {
@@ -354,6 +427,7 @@
 
   // shu oynada avval kirilgan bo'lsa, qayta so'ramaydi
   (async () => {
+    if (sessionStorage.getItem("a")) { openStats(); return; }
     const saved = sessionStorage.getItem("k");
     if (!saved) return;
     try {
@@ -365,9 +439,8 @@
   // ---------- galereya ----------
   function open(manifest) {
     items = manifest;
-    $("#lock").classList.add("hide");
+    hideLock();
     $("#app").classList.add("show");
-    setTimeout(() => $("#lock").remove(), 800);
     const ni = items.filter((x) => x.t === "i").length;
     $("#stats").textContent = `${ni} ta rasm · ${items.length - ni} ta video`;
     const grid = $("#grid");

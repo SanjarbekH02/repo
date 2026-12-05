@@ -14,6 +14,8 @@ const { execFileSync } = require("child_process");
 
 const CODE = process.argv[2];
 const RESET = process.argv.includes("--reset");
+// Statistika kodi:  node encrypt.js <KOD> --admin <STAT_KOD>
+const ADMIN = process.argv.includes("--admin") ? process.argv[process.argv.indexOf("--admin") + 1] : null;
 if (!CODE || CODE.startsWith("--")) {
   console.error("Kodni kiriting:  node encrypt.js <KOD>");
   process.exit(1);
@@ -63,11 +65,12 @@ function decrypt(key, buf) {
 }
 
 // --- mavjud holatni o'qish ---
-let salt, iterations = 400000, manifest = [];
+let salt, iterations = 400000, manifest = [], admin = null;
 if (!RESET && fs.existsSync(CFG) && fs.existsSync(MAN)) {
   const cfg = JSON.parse(/__cfg\((.*)\)/s.exec(fs.readFileSync(CFG, "utf8"))[1]);
   salt = Buffer.from(cfg.salt, "base64");
   iterations = cfg.iterations;
+  admin = cfg.admin || null;
   const key = crypto.pbkdf2Sync(CODE, salt, iterations, 32, "sha256");
   try {
     manifest = JSON.parse(decrypt(key, unwrap(MAN)).toString());
@@ -123,6 +126,10 @@ if (fresh.length) console.log();
 
 manifest = [...added, ...manifest]; // yangilar tepada
 fs.writeFileSync(MAN, wrap("manifest", encrypt(key, Buffer.from(JSON.stringify(manifest)))));
-fs.writeFileSync(CFG, `__cfg(${JSON.stringify({ salt: salt.toString("base64"), iterations })})`);
+// statistika kodi tekshiruvi: shu kod bilan ochiladigan belgi (kodning o'zi saqlanmaydi)
+if (ADMIN) admin = encrypt(crypto.pbkdf2Sync(ADMIN, salt, iterations, 32, "sha256"), Buffer.from("admin")).toString("base64");
+const cfgOut = { salt: salt.toString("base64"), iterations };
+if (admin) cfgOut.admin = admin;
+fs.writeFileSync(CFG, `__cfg(${JSON.stringify(cfgOut)})`);
 
 console.log(`Tayyor: +${added.length} yangi, -${removed.length} o'chirildi, jami ${manifest.length} ta.`);
